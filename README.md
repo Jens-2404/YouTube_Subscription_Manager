@@ -1,0 +1,192 @@
+# 📺 YouTube Subscription Manager
+
+Eine moderne Web-App zur Verwaltung und Analyse deiner YouTube-Abonnements mit Bootstrap 5 und Flask.
+
+## 🎯 Features
+
+- ✅ **Google OAuth 2.0** Login für sicheren Zugriff
+- 📊 **Übersichtliches Dashboard** mit Statistiken
+- 🔄 **Aktivitätsanalyse** - Identifiziere inaktive Kanäle (>1 Jahr)
+- 🗑️ **Löschvorschläge** - Kanäle ohne Uploads
+- 🌗 **Dark/Light Mode** mit persistenter Speicherung
+- 📥 **CSV-Export** für weitere Analysen
+- 📱 **Responsive Design** für Mobile & Desktop
+
+## 🏗️ Projektstruktur
+
+```
+YouTube_Subscription_Manager/
+├── app.py                          # Flask Backend (OAuth, API)
+├── requirements.txt                # Python Dependencies
+├── client_secret.example.json      # Beispiel-Konfiguration
+├── client_secret_*.json            # DEINE OAuth-Credentials (nicht in Git!)
+├── .gitignore                      # Git-Ausschluss für Secrets
+├── CLAUDE.md                       # Entwicklungsplan
+├── templates/
+│   └── index.html                  # Bootstrap 5 Frontend
+└── static/
+    ├── css/
+    │   └── style.css               # Custom Styling
+    └── js/
+        └── app.js                  # Frontend-Logik
+```
+
+## 🚀 Installation & Setup
+
+### 1️⃣ Voraussetzungen
+
+- Python 3.9+
+- Google Cloud Account
+- YouTube Data API v3 aktiviert
+
+### 2️⃣ Google Cloud Setup
+
+1. **Google Cloud Console öffnen:**
+   - Gehe zu [console.cloud.google.com](https://console.cloud.google.com)
+
+2. **Neues Projekt erstellen:**
+   - Projektname: `youtube-subscription-manager`
+
+3. **YouTube Data API v3 aktivieren:**
+   - Navigation: "APIs & Services" → "Library"
+   - Suche: "YouTube Data API v3"
+   - Klicke auf "Aktivieren"
+
+4. **OAuth 2.0 Credentials erstellen:**
+   - Navigation: "APIs & Services" → "Credentials"
+   - Klicke "Create Credentials" → "OAuth 2.0 Client ID"
+   - Application Type: **Web Application**
+   - Authorized redirect URIs: `http://localhost:5000/oauth2callback`
+   - Authorized JavaScript origins: `http://localhost:5000`
+   - **Lade die JSON-Datei herunter!**
+
+5. **JSON-Datei umbenennen:**
+   - Benenne die heruntergeladene Datei z.B. in `client_secret_337188131511-v40quqi2ll1oks24epf4sf5f14apv8ba.apps.googleusercontent.com.json` um
+   - **Wichtig:** Diese Datei gehört ins Projekt-Root-Verzeichnis
+
+### 3️⃣ Projekt klonen & Dependencies installieren
+
+```bash
+# Repository klonen (falls vorhanden) oder Ordner erstellen
+cd YouTube_Subscription_Manager
+
+# Virtuelle Umgebung erstellen (empfohlen)
+python -m venv venv
+
+# Virtuelle Umgebung aktivieren
+# Windows:
+venv\Scripts\activate
+# macOS/Linux:
+source venv/bin/activate
+
+# Dependencies installieren
+pip install -r requirements.txt
+```
+
+### 4️⃣ Client Secret Datei vorbereiten
+
+Die `client_secret_*.json` Datei sollte bereits in deinem Projekt-Root liegen. Falls nicht:
+
+```bash
+# Beispiel-Datei ansehen
+cat client_secret.example.json
+
+# Eigene Datei mit echten Credentials erstellen
+# WICHTIG: Diese Datei ist bereits in .gitignore ausgeschlossen!
+```
+
+### 5️⃣ App starten
+
+```bash
+python app.py
+```
+
+Die App läuft jetzt auf: **http://localhost:5000**
+
+## 📖 Verwendung
+
+1. **Starte die App** mit `python app.py`
+2. **Öffne Browser:** http://localhost:5000
+3. **Klicke "Mit Google anmelden"**
+4. **Erlaube Zugriff** auf deine YouTube-Daten (Scope: `youtube.readonly`)
+5. **Klicke "Kanäle laden"** - Die App analysiert alle deine Abonnements
+6. **Navigiere durch Tabs:**
+   - **Alle** - Komplette Liste
+   - **Aktiv** - Uploads innerhalb 365 Tage
+   - **Inaktiv** - Keine Uploads >1 Jahr
+   - **Löschvorschläge** - Kanäle ohne Videos
+7. **Export:** Klicke "CSV Export" für eine Datei-Download
+
+## 🔒 Sicherheit
+
+- ✅ OAuth 2.0 mit minimalem Scope (`youtube.readonly`)
+- ✅ `client_secret_*.json` ist in `.gitignore` ausgeschlossen
+- ✅ Session-basierte Credential-Speicherung
+- ⚠️ **Niemals** `client_secret_*.json` committen oder teilen!
+
+## 🛠️ Technologie-Stack
+
+| Komponente | Technologie |
+|-----------|-------------|
+| **Backend** | Flask 3.0 |
+| **Frontend** | Bootstrap 5.3, Vanilla JavaScript |
+| **API** | YouTube Data API v3 |
+| **Authentifizierung** | Google OAuth 2.0 |
+| **Styling** | Bootstrap 5 + Custom CSS |
+
+## 📝 Basierend auf CLAUDE.md
+
+Diese App wurde nach dem Entwicklungsplan in `CLAUDE.md` erstellt:
+
+- **Phase 1:** ✅ Google Cloud Setup & OAuth
+- **Phase 2:** ✅ API-Integration (subscriptions, channels, search)
+- **Phase 3:** ✅ Inaktivitätsanalyse & Kategorisierung
+- **Phase 4:** ✅ Bootstrap 5 GUI mit 3 Tabs
+- **Phase 5:** ✅ CSV-Export
+
+## 🐛 Troubleshooting
+
+### Problem: "Redirect URI mismatch"
+**Lösung:** In der Google Cloud Console die Redirect URI auf `http://localhost:5000/oauth2callback` setzen
+
+### Problem: "API quota exceeded"
+**Lösung:** YouTube Data API hat ein Limit von 10.000 Einheiten/Tag. Warte 24h oder aktiviere Billing für höheres Limit.
+
+### Problem: "Invalid client secret"
+**Lösung:** Stelle sicher, dass die `client_secret_*.json` Datei korrekt ist und im Root-Verzeichnis liegt.
+
+## 📊 API-Quota Verbrauch
+
+| Aktion | Kosten (Einheiten) |
+|--------|-------------------|
+| Subscriptions abrufen | 1 |
+| Channel Details | 1 |
+| Search (letztes Video) | 100 |
+
+**Beispiel:** 50 Abonnements = 50×102 = **5.100 Einheiten**
+
+## 🎨 Screenshots
+
+### Light Mode
+- Login-Screen mit YouTube-Branding
+- Dashboard mit Statistik-Karten
+- Kanal-Übersicht mit Bootstrap Cards
+
+### Dark Mode
+- Automatisches Theme-Switching
+- Persistente Speicherung in localStorage
+
+## 📄 Lizenz
+
+Dieses Projekt dient zu Lernzwecken. Bitte beachte die [YouTube API Terms of Service](https://developers.google.com/youtube/terms/api-services-terms-of-service).
+
+## 🤝 Entwickelt mit
+
+- [CLAUDE.md](CLAUDE.md) - Entwicklungsplan
+- [Bootstrap 5](https://getbootstrap.com/)
+- [Flask](https://flask.palletsprojects.com/)
+- [Google YouTube Data API v3](https://developers.google.com/youtube/v3)
+
+---
+
+**Viel Spaß beim Verwalten deiner YouTube-Abos! 🎉**

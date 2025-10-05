@@ -1,0 +1,223 @@
+/**
+ * YouTube Subscription Manager - Custom CSS
+ * Bootstrap 5.3 mit Dark/Light Mode Support (Phase 4)
+ */
+
+/* Globale Variablen */
+:root {
+    --youtube-red: #FF0000;
+    --youtube-dark: #212121;
+}
+
+/* Body Styling */
+body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Navbar Custom */
+.navbar-brand {
+    font-weight: 600;
+    font-size: 1.3rem;
+}
+
+.navbar-brand i {
+    font-size: 1.5rem;
+}
+
+/* Theme Toggle Button */
+#themeToggle {
+    border: none;
+    background: transparent;
+    font-size: 1.2rem;
+    color: white;
+    transition: transform 0.3s ease;
+}
+
+#themeToggle:hover {
+    transform: rotate(20deg);
+}
+
+/* Channel Cards */
+.channel-card {
+    transition: all 0.3s ease;
+    border-left: 4px solid transparent;
+}
+
+.channel-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+    border-left-color: var(--youtube-red);
+}
+
+.card-title a {
+    color: inherit;
+    font-weight: 500;
+}
+
+.card-title a:hover {
+    color: var(--youtube-red);
+}
+
+/* Deabonnieren Button */
+.unsubscribe-btn {
+    transition: all 0.3s ease;
+    font-weight: 500;
+}
+
+.unsubscribe-btn:hover {
+    transform: scale(1.02);
+    box-shadow: 0 0.25rem 0.5rem rgba(220, 53, 69, 0.3);
+}
+
+/* Statistik-Karten */
+.card.bg-primary,
+.card.bg-success,
+.card.bg-warning,
+.card.bg-danger {
+    border: none;
+    box-shadow: 0 0.25rem 0.5rem rgba(0, 0, 0, 0.1);
+    transition: transform 0.2s ease;
+}
+
+.card.bg-primary:hover,
+.card.bg-success:hover,
+.card.bg-warning:hover,
+.card.bg-danger:hover {
+    transform: scale(1.05);
+}
+
+/* Tabs */
+.nav-tabs {
+    border-bottom: 2px solid var(--bs-border-color);
+}
+
+.nav-tabs .nav-link {
+    border: none;
+    color: var(--bs-secondary);
+    font-weight: 500;
+    transition: all 0.3s ease;
+}
+
+.nav-tabs .nav-link:hover {
+    color: var(--youtube-red);
+    border-bottom: 2px solid var(--youtube-red);
+}
+
+.nav-tabs .nav-link.active {
+    color: var(--youtube-red);
+    border-bottom: 2px solid var(--youtube-red);
+    background-color: transparent;
+}
+
+/* Loading Spinner */
+.spinner-border {
+    animation: spinner-border 0.75s linear infinite;
+}
+
+/* Badges */
+.badge {
+    font-weight: 500;
+    padding: 0.4em 0.8em;
+}
+
+/* Footer */
+footer {
+    margin-top: auto;
+}
+
+/* Dark Mode Anpassungen */
+[data-bs-theme="dark"] {
+    --bs-body-bg: #181818;
+    --bs-body-color: #e0e0e0;
+}
+
+[data-bs-theme="dark"] .card {
+    background-color: #282828;
+    border-color: #404040;
+}
+
+[data-bs-theme="dark"] .channel-card:hover {
+    background-color: #303030;
+}
+
+[data-bs-theme="dark"] .nav-tabs {
+    border-bottom-color: #404040;
+}
+
+[data-bs-theme="dark"] .bg-light {
+    background-color: #282828 !important;
+}
+
+/* Responsive Anpassungen */
+@media (max-width: 768px) {
+    .navbar-brand {
+        font-size: 1rem;
+    }
+
+    .card.bg-primary h2,
+    .card.bg-success h2,
+    .card.bg-warning h2,
+    .card.bg-danger h2 {
+        font-size: 1.5rem;
+    }
+
+    .channel-card {
+        margin-bottom: 1rem;
+    }
+}
+
+/* Animationen */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.channel-card {
+    animation: fadeIn 0.5s ease-in-out;
+}
+
+/* Button Styling */
+.btn-danger {
+    background-color: var(--youtube-red);
+    border-color: var(--youtube-red);
+}
+
+.btn-danger:hover {
+    background-color: #cc0000;
+    border-color: #cc0000;
+}
+
+/* Scrollbar Styling (nur Webkit-Browser) */
+::-webkit-scrollbar {
+    width: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--bs-body-bg);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--bs-secondary);
+    border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--youtube-red);
+}
+
+/* Utility Classes */
+.text-youtube {
+    color: var(--youtube-red);
+}
+
+.bg-youtube {
+    background-color: var(--youtube-red);
+}
