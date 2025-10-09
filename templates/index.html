@@ -107,6 +107,55 @@
             </div>
         </div>
 
+        <!-- Such- und Filterleiste -->
+        <div class="row mb-3" id="filterControls" style="display: none;">
+            <div class="col-md-8">
+                <div class="input-group">
+                    <span class="input-group-text">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input type="text" class="form-control" id="searchInput"
+                           placeholder="Kanal suchen... (Strg+K)">
+                    <button class="btn btn-outline-secondary" id="clearSearch" title="Suche löschen">
+                        <i class="bi bi-x-circle"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="btn-group w-100" role="group">
+                    <button type="button" class="btn btn-outline-secondary dropdown-toggle"
+                            data-bs-toggle="dropdown" id="sortButton">
+                        <i class="bi bi-sort-down"></i> Sortieren: Standard
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="#" data-sort="default">
+                            <i class="bi bi-clock"></i> Standard (Upload-Datum)
+                        </a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="#" data-sort="name-asc">
+                            <i class="bi bi-sort-alpha-down"></i> Name (A-Z)
+                        </a></li>
+                        <li><a class="dropdown-item" href="#" data-sort="name-desc">
+                            <i class="bi bi-sort-alpha-up"></i> Name (Z-A)
+                        </a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="#" data-sort="subs-desc">
+                            <i class="bi bi-people"></i> Abonnenten (Höchste)
+                        </a></li>
+                        <li><a class="dropdown-item" href="#" data-sort="videos-desc">
+                            <i class="bi bi-camera-video"></i> Videos (Meiste)
+                        </a></li>
+                        <li><a class="dropdown-item" href="#" data-sort="date-desc">
+                            <i class="bi bi-calendar"></i> Upload (Neueste)
+                        </a></li>
+                        <li><a class="dropdown-item" href="#" data-sort="date-asc">
+                            <i class="bi bi-calendar"></i> Upload (Älteste)
+                        </a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
         <!-- Statistiken -->
         <div class="row mb-4" id="statsContainer" style="display: none;">
             <div class="col-md-3">

@@ -4,6 +4,8 @@
  */
 
 let channelsData = [];
+let currentSortType = 'default';
+let searchQuery = '';
 
 // Theme Toggle (Dark/Light Mode - Phase 4)
 const themeToggle = document.getElementById('themeToggle');
@@ -55,6 +57,120 @@ if (exportCSVBtn) {
     exportCSVBtn.addEventListener('click', exportToCSV);
 }
 
+// Such- und Sortier-Controls
+const searchInput = document.getElementById('searchInput');
+const clearSearchBtn = document.getElementById('clearSearch');
+const filterControls = document.getElementById('filterControls');
+
+if (searchInput) {
+    searchInput.addEventListener('input', (e) => {
+        searchQuery = e.target.value.toLowerCase();
+        applyFiltersAndSort();
+    });
+}
+
+if (clearSearchBtn) {
+    clearSearchBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        searchQuery = '';
+        applyFiltersAndSort();
+    });
+}
+
+// Sort dropdown listeners
+document.querySelectorAll('[data-sort]').forEach(item => {
+    item.addEventListener('click', (e) => {
+        e.preventDefault();
+        currentSortType = e.currentTarget.dataset.sort;
+
+        // Update button text
+        const sortNames = {
+            'default': 'Standard',
+            'name-asc': 'Name (A-Z)',
+            'name-desc': 'Name (Z-A)',
+            'subs-desc': 'Abonnenten ↓',
+            'videos-desc': 'Videos ↓',
+            'date-desc': 'Upload (Neueste)',
+            'date-asc': 'Upload (Älteste)'
+        };
+        document.getElementById('sortButton').innerHTML =
+            `<i class="bi bi-sort-down"></i> Sortieren: ${sortNames[currentSortType]}`;
+
+        applyFiltersAndSort();
+    });
+});
+
+// Keyboard shortcut (Ctrl+K for search)
+document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        searchInput?.focus();
+    }
+});
+
+/**
+ * Filtert und sortiert Kanäle
+ */
+function applyFiltersAndSort() {
+    let filtered = [...channelsData];
+
+    // Apply search filter
+    if (searchQuery) {
+        filtered = filtered.filter(channel =>
+            channel.title.toLowerCase().includes(searchQuery)
+        );
+    }
+
+    // Apply sort
+    filtered = sortChannels(filtered, currentSortType);
+
+    // Update display
+    displayChannels(filtered);
+
+    // Update stats with filtered count
+    if (searchQuery) {
+        document.getElementById('totalChannels').textContent =
+            `${filtered.length} (von ${channelsData.length})`;
+    } else {
+        updateStats(channelsData);
+    }
+}
+
+/**
+ * Sortiert Kanäle nach gewähltem Kriterium
+ */
+function sortChannels(channels, sortType) {
+    const sorted = [...channels];
+
+    switch(sortType) {
+        case 'name-asc':
+            return sorted.sort((a, b) => a.title.localeCompare(b.title));
+
+        case 'name-desc':
+            return sorted.sort((a, b) => b.title.localeCompare(a.title));
+
+        case 'subs-desc':
+            return sorted.sort((a, b) => {
+                const aCount = a.subscriberCount === 'N/A' ? 0 : parseInt(a.subscriberCount);
+                const bCount = b.subscriberCount === 'N/A' ? 0 : parseInt(b.subscriberCount);
+                return bCount - aCount;
+            });
+
+        case 'videos-desc':
+            return sorted.sort((a, b) => parseInt(b.videoCount) - parseInt(a.videoCount));
+
+        case 'date-desc':
+            return sorted.sort((a, b) => (b.lastUpload || '').localeCompare(a.lastUpload || ''));
+
+        case 'date-asc':
+            return sorted.sort((a, b) => (a.lastUpload || '').localeCompare(b.lastUpload || ''));
+
+        case 'default':
+        default:
+            return sorted.sort((a, b) => (b.lastUpload || '').localeCompare(a.lastUpload || ''));
+    }
+}
+
 /**
  * Lädt Demo-Daten (für Quota-Überschreitung)
  */
@@ -89,6 +205,7 @@ async function loadDemoData() {
         // UI aktivieren
         statsContainer.style.display = 'flex';
         channelTabs.style.display = 'flex';
+        filterControls.style.display = 'flex';
         exportCSVBtn.disabled = false;
 
         // Info anzeigen
@@ -153,6 +270,7 @@ async function loadChannels(liteMode = false) {
         // UI aktivieren
         statsContainer.style.display = 'flex';
         channelTabs.style.display = 'flex';
+        filterControls.style.display = 'flex';
         exportCSVBtn.disabled = false;
 
         // Info-Meldung für Lite-Modus

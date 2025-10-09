@@ -189,4 +189,77 @@ Dieses Projekt dient zu Lernzwecken. Bitte beachte die [YouTube API Terms of Ser
 
 ---
 
+## 🚧 Zukünftige Verbesserungen (TODO)
+
+### 1️⃣ Filterfunktionen
+- [ ] 🔍 **Suchfeld** zum Filtern nach Kanalnamen
+- [ ] 🏷️ **Genre-Filter** (Gaming, Musik, Tech, Bildung, etc.)
+- [ ] 📊 **Erweiterte Sortierung**:
+  - Alphabetisch (A-Z / Z-A)
+  - Nach Abonnenten-Anzahl
+  - Nach Video-Anzahl
+  - Nach letztem Upload-Datum
+
+### 2️⃣ Batch-Operationen
+- [ ] ☑️ **Mehrfachauswahl** - Checkbox pro Kanal
+- [ ] 🗑️ **Bulk-Deabonnieren** - Alle markierten auf einmal
+- [ ] 📥 **Selektiver Export** - Nur ausgewählte Kanäle exportieren
+- [ ] 🏷️ **Bulk-Genre-Zuweisung** - Genre für mehrere Kanäle setzen
+
+### 3️⃣ Benachrichtigungen & Überwachung
+- [ ] 🔔 **E-Mail-Benachrichtigung** wenn inaktiver Kanal wieder uploaded
+- [ ] 📅 **Wöchentlicher Report** über neue Uploads
+- [ ] ⏰ **Inaktivitäts-Erinnerung** (z.B. "5 Kanäle seit 2 Jahren inaktiv")
+- [ ] 📬 **Browser-Notifications** für neue Videos (PWA)
+
+### 4️⃣ Statistiken & Visualisierung
+- [ ] 📈 **Aktivitäts-Timeline** - Diagramm über Upload-Frequenz
+- [ ] 🥧 **Genre-Verteilung** - Pie-Chart der abonnierten Genres
+- [ ] 📊 **Upload-Muster-Analyse** - Erkennung von Upload-Rhythmen
+- [ ] 🎯 **Channel-Vergleich** - Side-by-Side Statistiken
+- [ ] 📉 **Abonnenten-Wachstum** - Tracking über Zeit
+
+### 5️⃣ UX-Verbesserungen
+- [ ] 🌙 **Auto Dark Mode** - Basierend auf Systemeinstellung
+- [ ] 💾 **Cache-System** - Letzte Ladung speichern (schnellerer Start)
+- [ ] 🔄 **Auto-Refresh** - Automatisches Update alle 24h
+- [ ] 📱 **PWA-Support** - Als App installierbar (Offline-Modus)
+- [ ] ⌨️ **Keyboard-Shortcuts** - Schnellzugriff auf Funktionen
+- [ ] 🎨 **Anpassbare Themes** - Eigene Farbschemata
+
+### 6️⃣ Erweiterte Kanal-Informationen
+- [ ] 📺 **Video-Preview** - Thumbnail + Titel des letzten Videos
+- [ ] 🎬 **Video-Player** - Letztes Video direkt in der App abspielen
+- [ ] 💬 **Engagement-Metriken** - Durchschnittliche Views/Likes
+- [ ] 📅 **Upload-Kalender** - Wann uploaded der Kanal normalerweise?
+- [ ] 🔗 **Social Links** - Twitter, Instagram, etc. des Kanals
+- [ ] 📝 **Notizen** - Eigene Notizen pro Kanal speichern
+
+### 7️⃣ Datenbank & Persistenz
+- [ ] 🗄️ **SQLite-Datenbank** - Lokale Speicherung statt Session
+- [ ] 📊 **Historische Daten** - Tracking von Abonnenten-/Video-Änderungen
+- [ ] 🔄 **Sync-Feature** - Automatisches Update der Daten
+- [ ] 💾 **Backup/Restore** - Export/Import der gesamten Datenbank
+
+### 8️⃣ Erweiterte Features
+- [ ] 🎯 **Empfehlungen** - "Ähnliche Kanäle basierend auf Genre"
+- [ ] 📌 **Favoriten/Pins** - Wichtige Kanäle hervorheben
+- [ ] 🔖 **Custom Tags** - Eigene Tags für Organisation
+- [ ] 📊 **Watch-Time-Schätzung** - "Du hast X Stunden ungesehenen Content"
+- [ ] 🌍 **Multi-Account** - Mehrere YouTube-Accounts verwalten
+
+### 9️⃣ Performance & Optimierung
+- [ ] ⚡ **Lazy Loading** - Bilder erst beim Scrollen laden
+- [ ] 🔄 **Background Sync** - Updates im Hintergrund
+- [ ] 📦 **Pagination** - Große Listen aufteilen
+- [ ] 🚀 **Service Worker** - Offline-Funktionalität
+
+### 🔟 Export & Integration
+- [ ] 📊 **Excel-Export** (.xlsx mit Formatierung)
+- [ ] 📄 **PDF-Report** - Druckbare Zusammenfassung
+- [ ] 🔗 **OPML-Export** - Für RSS-Reader
+- [ ] 🔌 **API-Endpoints** - Eigene API für externe Tools
+
+---
+
 **Viel Spaß beim Verwalten deiner YouTube-Abos! 🎉**
