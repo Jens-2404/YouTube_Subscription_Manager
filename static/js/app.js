@@ -93,6 +93,12 @@ if (exportCSVBtn) {
     exportCSVBtn.addEventListener('click', exportToCSV);
 }
 
+// Export Excel Button
+const exportExcelBtn = document.getElementById('exportExcel');
+if (exportExcelBtn) {
+    exportExcelBtn.addEventListener('click', exportToExcel);
+}
+
 // Cache löschen Button
 const clearCacheBtn = document.getElementById('clearCacheBtn');
 if (clearCacheBtn) {
@@ -278,6 +284,7 @@ async function loadDemoData() {
         channelTabs.style.display = 'flex';
         filterControls.style.display = 'flex';
         exportCSVBtn.disabled = false;
+        if (exportExcelBtn) exportExcelBtn.disabled = false;
         if (clearCacheBtn) clearCacheBtn.disabled = false;
 
         // Info anzeigen
@@ -448,6 +455,7 @@ async function loadChannels(liteMode = false, forceRefresh = false) {
         channelTabs.style.display = 'flex';
         filterControls.style.display = 'flex';
         exportCSVBtn.disabled = false;
+        if (exportExcelBtn) exportExcelBtn.disabled = false;
         if (clearCacheBtn) clearCacheBtn.disabled = false;
 
         // Info-Meldung für Lite-Modus
@@ -687,6 +695,132 @@ function exportToCSV() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+}
+
+/**
+ * Exportiert Kanäle als Excel (.xlsx) mit SheetJS
+ * Feature #5: Excel Export mit Formatierung und Statistik-Sheet
+ */
+function exportToExcel() {
+    if (channelsData.length === 0) {
+        showError('Keine Daten zum Exportieren');
+        return;
+    }
+
+    try {
+        // Workbook erstellen
+        const wb = XLSX.utils.book_new();
+
+        // Sheet 1: Alle Kanäle
+        const allData = channelsData.map(channel => ({
+            'Kanalname': channel.title,
+            'Kategorie': channel.category,
+            'Abonnenten': channel.subscriberCount === 'N/A' ? 'N/A' : parseInt(channel.subscriberCount),
+            'Videos': parseInt(channel.videoCount),
+            'Letztes Upload': channel.lastUpload || 'N/A',
+            'Tage seit Upload': channel.daysSinceUpload || 'N/A',
+            'Kanal-URL': `https://youtube.com/channel/${channel.channelId}`
+        }));
+        const ws1 = XLSX.utils.json_to_sheet(allData);
+
+        // Spaltenbreiten setzen
+        ws1['!cols'] = [
+            { wch: 30 }, // Kanalname
+            { wch: 15 }, // Kategorie
+            { wch: 15 }, // Abonnenten
+            { wch: 10 }, // Videos
+            { wch: 12 }, // Letztes Upload
+            { wch: 18 }, // Tage seit Upload
+            { wch: 50 }  // Kanal-URL
+        ];
+
+        XLSX.utils.book_append_sheet(wb, ws1, 'Alle Kanäle');
+
+        // Sheet 2: Aktive Kanäle
+        const activeData = channelsData
+            .filter(c => c.category === 'Aktiv' || c.category === 'Unbekannt')
+            .map(channel => ({
+                'Kanalname': channel.title,
+                'Abonnenten': channel.subscriberCount === 'N/A' ? 'N/A' : parseInt(channel.subscriberCount),
+                'Videos': parseInt(channel.videoCount),
+                'Letztes Upload': channel.lastUpload || 'N/A',
+                'Tage seit Upload': channel.daysSinceUpload || 'N/A',
+                'Kanal-URL': `https://youtube.com/channel/${channel.channelId}`
+            }));
+
+        if (activeData.length > 0) {
+            const ws2 = XLSX.utils.json_to_sheet(activeData);
+            ws2['!cols'] = [{ wch: 30 }, { wch: 15 }, { wch: 10 }, { wch: 12 }, { wch: 18 }, { wch: 50 }];
+            XLSX.utils.book_append_sheet(wb, ws2, 'Aktiv');
+        }
+
+        // Sheet 3: Inaktive Kanäle
+        const inactiveData = channelsData
+            .filter(c => c.category === 'Inaktiv')
+            .map(channel => ({
+                'Kanalname': channel.title,
+                'Abonnenten': channel.subscriberCount === 'N/A' ? 'N/A' : parseInt(channel.subscriberCount),
+                'Videos': parseInt(channel.videoCount),
+                'Letztes Upload': channel.lastUpload || 'N/A',
+                'Tage seit Upload': channel.daysSinceUpload || 'N/A',
+                'Kanal-URL': `https://youtube.com/channel/${channel.channelId}`
+            }));
+
+        if (inactiveData.length > 0) {
+            const ws3 = XLSX.utils.json_to_sheet(inactiveData);
+            ws3['!cols'] = [{ wch: 30 }, { wch: 15 }, { wch: 10 }, { wch: 12 }, { wch: 18 }, { wch: 50 }];
+            XLSX.utils.book_append_sheet(wb, ws3, 'Inaktiv');
+        }
+
+        // Sheet 4: Löschvorschläge
+        const deleteData = channelsData
+            .filter(c => c.category === 'Löschvorschlag')
+            .map(channel => ({
+                'Kanalname': channel.title,
+                'Abonnenten': channel.subscriberCount === 'N/A' ? 'N/A' : parseInt(channel.subscriberCount),
+                'Videos': parseInt(channel.videoCount),
+                'Kanal-URL': `https://youtube.com/channel/${channel.channelId}`
+            }));
+
+        if (deleteData.length > 0) {
+            const ws4 = XLSX.utils.json_to_sheet(deleteData);
+            ws4['!cols'] = [{ wch: 30 }, { wch: 15 }, { wch: 10 }, { wch: 50 }];
+            XLSX.utils.book_append_sheet(wb, ws4, 'Löschvorschläge');
+        }
+
+        // Sheet 5: Statistik-Übersicht
+        const stats = [
+            ['YouTube Subscription Manager - Statistik'],
+            [''],
+            ['Exportiert am', new Date().toLocaleString('de-DE')],
+            [''],
+            ['Kategorie', 'Anzahl Kanäle'],
+            ['Gesamt', channelsData.length],
+            ['Aktiv', channelsData.filter(c => c.category === 'Aktiv').length],
+            ['Unbekannt', channelsData.filter(c => c.category === 'Unbekannt').length],
+            ['Inaktiv (>1 Jahr)', channelsData.filter(c => c.category === 'Inaktiv').length],
+            ['Löschvorschläge', channelsData.filter(c => c.category === 'Löschvorschlag').length],
+            [''],
+            ['Durchschnittliche Abonnenten', Math.round(channelsData.reduce((sum, c) => {
+                const subs = c.subscriberCount === 'N/A' ? 0 : parseInt(c.subscriberCount);
+                return sum + subs;
+            }, 0) / channelsData.length).toLocaleString('de-DE')],
+            ['Gesamtanzahl Videos', channelsData.reduce((sum, c) => sum + parseInt(c.videoCount), 0).toLocaleString('de-DE')]
+        ];
+
+        const ws5 = XLSX.utils.aoa_to_sheet(stats);
+        ws5['!cols'] = [{ wch: 30 }, { wch: 20 }];
+        XLSX.utils.book_append_sheet(wb, ws5, 'Statistik');
+
+        // Datei speichern
+        const fileName = `youtube_channels_${new Date().toISOString().split('T')[0]}.xlsx`;
+        XLSX.writeFile(wb, fileName);
+
+        console.log(`✅ Excel-Datei erstellt: ${fileName}`);
+    } catch (error) {
+        showError('Fehler beim Excel-Export: ' + error.message);
+        console.error('Excel Export Error:', error);
+    }
 }
 
 /**
