@@ -7,6 +7,10 @@ let channelsData = [];
 let currentSortType = 'default';
 let searchQuery = '';
 
+// Cache-Konstanten
+const CACHE_KEY = 'youtube_channels_cache';
+const CACHE_DURATION = 24 * 60 * 60 * 1000; // 24 Stunden in Millisekunden
+
 // Theme Toggle (Dark/Light Mode - Phase 4)
 const themeToggle = document.getElementById('themeToggle');
 const themeIcon = document.getElementById('themeIcon');
@@ -55,6 +59,17 @@ if (loadChannelsLiteBtn) {
 const exportCSVBtn = document.getElementById('exportCSV');
 if (exportCSVBtn) {
     exportCSVBtn.addEventListener('click', exportToCSV);
+}
+
+// Cache löschen Button
+const clearCacheBtn = document.getElementById('clearCacheBtn');
+if (clearCacheBtn) {
+    clearCacheBtn.addEventListener('click', () => {
+        if (confirm('Möchtest du den Cache wirklich löschen? Beim nächsten Laden werden die Daten neu von YouTube abgerufen.')) {
+            clearCache();
+            alert('✅ Cache gelöscht');
+        }
+    });
 }
 
 // Such- und Sortier-Controls
@@ -179,6 +194,27 @@ async function loadDemoData() {
     const statsContainer = document.getElementById('statsContainer');
     const channelTabs = document.getElementById('channelTabs');
 
+    // Check cache first
+    const cached = loadFromCache();
+    if (cached) {
+        channelsData = cached.data;
+        updateStats(channelsData);
+        displayChannels(channelsData);
+
+        statsContainer.style.display = 'flex';
+        channelTabs.style.display = 'flex';
+        filterControls.style.display = 'flex';
+        exportCSVBtn.disabled = false;
+        if (clearCacheBtn) clearCacheBtn.disabled = false;
+
+        // Show cache info
+        const ageHours = Math.floor(cached.age / (1000 * 60 * 60));
+        const ageMinutes = Math.floor((cached.age % (1000 * 60 * 60)) / (1000 * 60));
+        showCacheInfo(ageHours, ageMinutes, 'demo');
+
+        return;
+    }
+
     // UI zurücksetzen
     spinner.style.display = 'block';
     statsContainer.style.display = 'none';
@@ -196,6 +232,9 @@ async function loadDemoData() {
 
         channelsData = data.channels;
 
+        // Save to cache
+        saveToCache(channelsData, 'demo');
+
         // Statistiken aktualisieren
         updateStats(channelsData);
 
@@ -207,6 +246,7 @@ async function loadDemoData() {
         channelTabs.style.display = 'flex';
         filterControls.style.display = 'flex';
         exportCSVBtn.disabled = false;
+        if (clearCacheBtn) clearCacheBtn.disabled = false;
 
         // Info anzeigen
         alert('✅ Demo-Daten geladen! Dies sind Test-Daten zur Demonstration der App.');
@@ -220,15 +260,116 @@ async function loadDemoData() {
 }
 
 /**
+ * Cache-Management-Funktionen
+ */
+function saveToCache(data, mode = 'lite') {
+    const cacheData = {
+        timestamp: Date.now(),
+        mode: mode,
+        data: data
+    };
+    try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(cacheData));
+        console.log('✅ Daten in Cache gespeichert');
+    } catch (e) {
+        console.warn('⚠️ Cache-Speicherung fehlgeschlagen:', e);
+    }
+}
+
+function loadFromCache() {
+    try {
+        const cached = localStorage.getItem(CACHE_KEY);
+        if (!cached) return null;
+
+        const { timestamp, mode, data } = JSON.parse(cached);
+        const age = Date.now() - timestamp;
+
+        if (age > CACHE_DURATION) {
+            console.log('⏰ Cache abgelaufen, wird gelöscht');
+            localStorage.removeItem(CACHE_KEY);
+            return null;
+        }
+
+        const ageHours = Math.floor(age / (1000 * 60 * 60));
+        const ageMinutes = Math.floor((age % (1000 * 60 * 60)) / (1000 * 60));
+        console.log(`✅ Cache geladen (${ageHours}h ${ageMinutes}m alt, Modus: ${mode})`);
+
+        return { data, age, mode };
+    } catch (e) {
+        console.warn('⚠️ Cache-Laden fehlgeschlagen:', e);
+        return null;
+    }
+}
+
+function clearCache() {
+    localStorage.removeItem(CACHE_KEY);
+    console.log('🗑️ Cache gelöscht');
+}
+
+function showCacheInfo(hours, minutes, mode) {
+    const modeText = mode === 'lite' ? 'Lite' : (mode === 'demo' ? 'Demo' : 'Voll');
+    const alertHtml = `
+        <div class="alert alert-info alert-dismissible fade show" role="alert" id="cacheAlert">
+            <i class="bi bi-database"></i>
+            <strong>Daten aus Cache geladen</strong> (${hours}h ${minutes}m alt, ${modeText}-Modus)
+            <button type="button" class="btn btn-sm btn-outline-info ms-3" id="refreshNow">
+                <i class="bi bi-arrow-clockwise"></i> Jetzt aktualisieren
+            </button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+
+    const container = document.querySelector('.container.my-5');
+    const existingAlert = container.querySelector('#cacheAlert');
+    if (existingAlert) existingAlert.remove();
+
+    container.insertAdjacentHTML('afterbegin', alertHtml);
+
+    // Refresh button listener
+    document.getElementById('refreshNow')?.addEventListener('click', () => {
+        if (mode === 'demo') {
+            clearCache();
+            loadDemoData();
+        } else {
+            loadChannels(false, true); // Force refresh in full mode
+        }
+    });
+}
+
+/**
  * Lädt alle YouTube-Kanäle vom Backend
  * Implementiert Phase 2 aus CLAUDE.md
  * @param {boolean} liteMode - true für Quota-sparenden Lite-Modus, false für Voll-Modus
+ * @param {boolean} forceRefresh - true um Cache zu überspringen
  */
-async function loadChannels(liteMode = false) {
+async function loadChannels(liteMode = false, forceRefresh = false) {
     const spinner = document.getElementById('loadingSpinner');
     const statsContainer = document.getElementById('statsContainer');
     const channelTabs = document.getElementById('channelTabs');
     const loadingText = document.querySelector('#loadingSpinner p');
+
+    // Check cache first (unless force refresh)
+    if (!forceRefresh) {
+        const cached = loadFromCache();
+        if (cached) {
+            channelsData = cached.data;
+            updateStats(channelsData);
+            displayChannels(channelsData);
+
+            statsContainer.style.display = 'flex';
+            channelTabs.style.display = 'flex';
+            filterControls.style.display = 'flex';
+            exportCSVBtn.disabled = false;
+            if (clearCacheBtn) clearCacheBtn.disabled = false;
+
+            // Show cache info
+            const ageHours = Math.floor(cached.age / (1000 * 60 * 60));
+            const ageMinutes = Math.floor((cached.age % (1000 * 60 * 60)) / (1000 * 60));
+            showCacheInfo(ageHours, ageMinutes, cached.mode);
+
+            return;
+        }
+    }
 
     // UI zurücksetzen
     spinner.style.display = 'block';
@@ -256,6 +397,9 @@ async function loadChannels(liteMode = false) {
 
         channelsData = data.channels;
 
+        // Save to cache
+        saveToCache(channelsData, liteMode ? 'lite' : 'full');
+
         // Info über verwendete Quota anzeigen
         if (data.quota_used_approx) {
             console.log(`API Quota verwendet: ~${data.quota_used_approx} Einheiten (Lite-Modus: ${data.lite_mode ? 'Ja' : 'Nein'})`);
@@ -272,6 +416,7 @@ async function loadChannels(liteMode = false) {
         channelTabs.style.display = 'flex';
         filterControls.style.display = 'flex';
         exportCSVBtn.disabled = false;
+        if (clearCacheBtn) clearCacheBtn.disabled = false;
 
         // Info-Meldung für Lite-Modus
         if (liteMode) {
