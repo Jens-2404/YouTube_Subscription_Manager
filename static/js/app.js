@@ -37,10 +37,16 @@ if (loadDemoBtn) {
     loadDemoBtn.addEventListener('click', loadDemoData);
 }
 
-// Kanäle laden Button
+// Kanäle laden Button (Voll-Modus)
 const loadChannelsBtn = document.getElementById('loadChannels');
 if (loadChannelsBtn) {
-    loadChannelsBtn.addEventListener('click', loadChannels);
+    loadChannelsBtn.addEventListener('click', () => loadChannels(false));
+}
+
+// Kanäle laden Button (Lite-Modus)
+const loadChannelsLiteBtn = document.getElementById('loadChannelsLite');
+if (loadChannelsLiteBtn) {
+    loadChannelsLiteBtn.addEventListener('click', () => loadChannels(true));
 }
 
 // Export CSV Button
@@ -99,20 +105,31 @@ async function loadDemoData() {
 /**
  * Lädt alle YouTube-Kanäle vom Backend
  * Implementiert Phase 2 aus CLAUDE.md
+ * @param {boolean} liteMode - true für Quota-sparenden Lite-Modus, false für Voll-Modus
  */
-async function loadChannels() {
+async function loadChannels(liteMode = false) {
     const spinner = document.getElementById('loadingSpinner');
     const statsContainer = document.getElementById('statsContainer');
     const channelTabs = document.getElementById('channelTabs');
+    const loadingText = document.querySelector('#loadingSpinner p');
 
     // UI zurücksetzen
     spinner.style.display = 'block';
     statsContainer.style.display = 'none';
     channelTabs.style.display = 'none';
     loadChannelsBtn.disabled = true;
+    if (loadChannelsLiteBtn) loadChannelsLiteBtn.disabled = true;
+
+    // Loading-Text anpassen
+    if (liteMode) {
+        loadingText.textContent = 'Lade YouTube-Kanäle (Lite-Modus, Quota-sparend)...';
+    } else {
+        loadingText.textContent = 'Lade YouTube-Kanäle (Voll-Modus)...';
+    }
 
     try {
-        const response = await fetch('/api/subscriptions');
+        const url = liteMode ? '/api/subscriptions?lite=true' : '/api/subscriptions';
+        const response = await fetch(url);
         const data = await response.json();
 
         if (data.error) {
@@ -121,6 +138,11 @@ async function loadChannels() {
         }
 
         channelsData = data.channels;
+
+        // Info über verwendete Quota anzeigen
+        if (data.quota_used_approx) {
+            console.log(`API Quota verwendet: ~${data.quota_used_approx} Einheiten (Lite-Modus: ${data.lite_mode ? 'Ja' : 'Nein'})`);
+        }
 
         // Statistiken aktualisieren
         updateStats(channelsData);
@@ -133,11 +155,20 @@ async function loadChannels() {
         channelTabs.style.display = 'flex';
         exportCSVBtn.disabled = false;
 
+        // Info-Meldung für Lite-Modus
+        if (liteMode) {
+            alert(`✅ Kanäle im Lite-Modus geladen!\n\n` +
+                  `Quota verwendet: ~${data.quota_used_approx} Einheiten\n` +
+                  `Hinweis: Kanäle mit "Unbekannt" müssen im Voll-Modus nochmal geladen werden für genaue Aktivitätsanalyse.`);
+        }
+
     } catch (error) {
         showError('Fehler beim Laden der Kanäle: ' + error.message);
     } finally {
         spinner.style.display = 'none';
         loadChannelsBtn.disabled = false;
+        if (loadChannelsLiteBtn) loadChannelsLiteBtn.disabled = false;
+        loadingText.textContent = 'Lade YouTube-Kanäle...';
     }
 }
 
@@ -150,9 +181,10 @@ function updateStats(channels) {
     const activeChannels = channels.filter(c => c.category === 'Aktiv').length;
     const inactiveChannels = channels.filter(c => c.category === 'Inaktiv').length;
     const deleteChannels = channels.filter(c => c.category === 'Löschvorschlag').length;
+    const unknownChannels = channels.filter(c => c.category === 'Unbekannt').length;
 
     document.getElementById('totalChannels').textContent = totalChannels;
-    document.getElementById('activeChannels').textContent = activeChannels;
+    document.getElementById('activeChannels').textContent = activeChannels + (unknownChannels > 0 ? ` (+${unknownChannels} unbekannt)` : '');
     document.getElementById('inactiveChannels').textContent = inactiveChannels;
     document.getElementById('deleteChannels').textContent = deleteChannels;
 }
@@ -162,7 +194,7 @@ function updateStats(channels) {
  */
 function displayChannels(channels) {
     const allChannels = channels;
-    const activeChannels = channels.filter(c => c.category === 'Aktiv');
+    const activeChannels = channels.filter(c => c.category === 'Aktiv' || c.category === 'Unbekannt');
     const inactiveChannels = channels.filter(c => c.category === 'Inaktiv');
     const deleteChannels = channels.filter(c => c.category === 'Löschvorschlag');
 
@@ -197,7 +229,8 @@ function renderChannelList(containerId, channels) {
         const badgeClass = {
             'Aktiv': 'bg-success',
             'Inaktiv': 'bg-warning',
-            'Löschvorschlag': 'bg-danger'
+            'Löschvorschlag': 'bg-danger',
+            'Unbekannt': 'bg-info'
         }[channel.category] || 'bg-secondary';
 
         // Deabonnieren-Button nur für Inaktive und Löschvorschläge
@@ -340,8 +373,9 @@ function exportToCSV() {
         `https://youtube.com/channel/${channel.channelId}`
     ]);
 
-    // CSV erstellen
-    let csvContent = headers.join(',') + '\n';
+    // CSV erstellen mit BOM für korrekte Umlaute in Excel
+    const BOM = '\uFEFF';
+    let csvContent = BOM + headers.join(',') + '\n';
     rows.forEach(row => {
         csvContent += row.map(cell => `"${cell}"`).join(',') + '\n';
     });

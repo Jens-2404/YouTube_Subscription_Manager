@@ -107,12 +107,15 @@ def logout():
 @app.route('/api/subscriptions')
 def get_subscriptions():
     """
-    API-Endpunkt: Lädt alle YouTube-Abonnements
-    Implementiert Phase 2 aus CLAUDE.md
+    API-Endpunkt: Lädt YouTube-Abonnements
+    QUOTA-OPTIMIERT: Lädt nur Basis-Infos ohne search.list
     """
     youtube = get_youtube_service()
     if not youtube:
         return jsonify({'error': 'Nicht authentifiziert'}), 401
+
+    # Check if lite mode (quota-saving)
+    lite_mode = request.args.get('lite', 'false').lower() == 'true'
 
     try:
         subscriptions = []
@@ -120,13 +123,13 @@ def get_subscriptions():
 
         # Alle Subscriptions mit Pagination laden
         while True:
-            request = youtube.subscriptions().list(
+            request_obj = youtube.subscriptions().list(
                 part='snippet,contentDetails',
                 mine=True,
                 maxResults=50,
                 pageToken=next_page_token
             )
-            response = request.execute()
+            response = request_obj.execute()
 
             for item in response.get('items', []):
                 channel_id = item['snippet']['resourceId']['channelId']
@@ -140,43 +143,98 @@ def get_subscriptions():
                 ).execute()
 
                 stats = channel_details['items'][0]['statistics'] if channel_details['items'] else {}
+                video_count = int(stats.get('videoCount', 0))
 
-                # Letztes Video suchen (Phase 2)
-                search_response = youtube.search().list(
-                    channelId=channel_id,
-                    order='date',
-                    part='snippet',
-                    type='video',
-                    maxResults=1
-                ).execute()
+                # QUOTA-OPTIMIERUNG: Nur im Full-Mode search.list verwenden
+                if lite_mode:
+                    # Lite Mode: Verwende playlistItems.list statt search.list
+                    # playlistItems.list = 1 Einheit vs search.list = 100 Einheiten
 
-                last_upload = None
-                days_since_upload = None
-                category = 'Unbekannt'
+                    last_upload = None
+                    days_since_upload = None
+                    category = 'Unbekannt'
 
-                if search_response.get('items'):
-                    last_upload_str = search_response['items'][0]['snippet']['publishedAt']
-                    last_upload = datetime.strptime(last_upload_str, '%Y-%m-%dT%H:%M:%SZ')
-                    days_since_upload = (datetime.now() - last_upload).days
-
-                    # Kategorisierung (Phase 3 aus CLAUDE.md)
-                    if days_since_upload <= 365:
-                        category = 'Aktiv'
+                    if video_count == 0:
+                        category = 'Löschvorschlag'
                     else:
-                        category = 'Inaktiv'
-                else:
-                    category = 'Löschvorschlag'
+                        # Uploads-Playlist ID aus contentDetails holen
+                        content_details = channel_details['items'][0].get('contentDetails', {})
+                        uploads_playlist_id = content_details.get('relatedPlaylists', {}).get('uploads')
 
-                subscriptions.append({
-                    'channelId': channel_id,
-                    'title': channel_title,
-                    'thumbnail': channel_thumbnail,
-                    'subscriberCount': stats.get('subscriberCount', 'N/A'),
-                    'videoCount': stats.get('videoCount', '0'),
-                    'lastUpload': last_upload.isoformat() if last_upload else None,
-                    'daysSinceUpload': days_since_upload,
-                    'category': category
-                })
+                        if uploads_playlist_id:
+                            try:
+                                # Neuestes Video aus Uploads-Playlist holen (nur 1 Quota-Einheit!)
+                                playlist_response = youtube.playlistItems().list(
+                                    playlistId=uploads_playlist_id,
+                                    part='contentDetails',
+                                    maxResults=1
+                                ).execute()
+
+                                if playlist_response.get('items'):
+                                    last_upload_str = playlist_response['items'][0]['contentDetails']['videoPublishedAt']
+                                    last_upload = datetime.strptime(last_upload_str, '%Y-%m-%dT%H:%M:%SZ')
+                                    days_since_upload = (datetime.now() - last_upload).days
+
+                                    if days_since_upload <= 365:
+                                        category = 'Aktiv'
+                                    else:
+                                        category = 'Inaktiv'
+                                else:
+                                    category = 'Löschvorschlag'
+                            except Exception as e:
+                                print(f"Fehler beim Abrufen der Uploads-Playlist für {channel_title}: {str(e)}")
+                                category = 'Unbekannt'
+
+                    subscriptions.append({
+                        'channelId': channel_id,
+                        'title': channel_title,
+                        'thumbnail': channel_thumbnail,
+                        'subscriberCount': stats.get('subscriberCount', 'N/A'),
+                        'videoCount': stats.get('videoCount', '0'),
+                        'lastUpload': last_upload.isoformat() if last_upload else None,
+                        'daysSinceUpload': days_since_upload,
+                        'category': category,
+                        'genre': None,
+                        'description': None
+                    })
+                else:
+                    # Full Mode: Mit search.list (hoher Quota-Verbrauch)
+                    search_response = youtube.search().list(
+                        channelId=channel_id,
+                        order='date',
+                        part='snippet',
+                        type='video',
+                        maxResults=1
+                    ).execute()
+
+                    last_upload = None
+                    days_since_upload = None
+                    category = 'Unbekannt'
+
+                    if search_response.get('items'):
+                        last_upload_str = search_response['items'][0]['snippet']['publishedAt']
+                        last_upload = datetime.strptime(last_upload_str, '%Y-%m-%dT%H:%M:%SZ')
+                        days_since_upload = (datetime.now() - last_upload).days
+
+                        if days_since_upload <= 365:
+                            category = 'Aktiv'
+                        else:
+                            category = 'Inaktiv'
+                    else:
+                        category = 'Löschvorschlag'
+
+                    subscriptions.append({
+                        'channelId': channel_id,
+                        'title': channel_title,
+                        'thumbnail': channel_thumbnail,
+                        'subscriberCount': stats.get('subscriberCount', 'N/A'),
+                        'videoCount': stats.get('videoCount', '0'),
+                        'lastUpload': last_upload.isoformat() if last_upload else None,
+                        'daysSinceUpload': days_since_upload,
+                        'category': category,
+                        'genre': None,
+                        'description': None
+                    })
 
             next_page_token = response.get('nextPageToken')
             if not next_page_token:
@@ -188,10 +246,16 @@ def get_subscriptions():
         return jsonify({
             'success': True,
             'total': len(subscriptions),
-            'channels': subscriptions
+            'channels': subscriptions,
+            'lite_mode': lite_mode,
+            'quota_used_approx': len(subscriptions) * 3 if lite_mode else len(subscriptions) * 102
         })
 
     except Exception as e:
+        import traceback
+        error_trace = traceback.format_exc()
+        print(f"ERROR in get_subscriptions: {str(e)}")
+        print(error_trace)
         return jsonify({'error': str(e)}), 500
 
 
