@@ -11,16 +11,47 @@ let searchQuery = '';
 const CACHE_KEY = 'youtube_channels_cache';
 const CACHE_DURATION = 24 * 60 * 60 * 1000; // 24 Stunden in Millisekunden
 
-// Theme Toggle (Dark/Light Mode - Phase 4)
+// Theme Toggle (Dark/Light Mode - Phase 4 + Auto Dark Mode)
 const themeToggle = document.getElementById('themeToggle');
 const themeIcon = document.getElementById('themeIcon');
 
-if (themeToggle) {
-    // Gespeichertes Theme laden
-    const savedTheme = localStorage.getItem('theme') || 'light';
-    document.documentElement.setAttribute('data-bs-theme', savedTheme);
-    updateThemeIcon(savedTheme);
+/**
+ * Initialisiert Theme basierend auf:
+ * 1. Gespeicherter User-Präferenz (localStorage)
+ * 2. System-Präferenz (prefers-color-scheme)
+ */
+function initTheme() {
+    const savedTheme = localStorage.getItem('theme');
 
+    if (savedTheme) {
+        // User hat manuell ein Theme gewählt
+        document.documentElement.setAttribute('data-bs-theme', savedTheme);
+        updateThemeIcon(savedTheme);
+    } else {
+        // Auto-detect System Preference
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const autoTheme = prefersDark ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-bs-theme', autoTheme);
+        updateThemeIcon(autoTheme);
+        console.log(`🌓 Auto Dark Mode: ${autoTheme} (System-Präferenz)`);
+    }
+}
+
+// Theme initialisieren
+initTheme();
+
+// Listen for system theme changes (nur wenn User kein manuelles Theme gesetzt hat)
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+    if (!localStorage.getItem('theme')) { // Nur auto-switch wenn nicht manuell gesetzt
+        const newTheme = e.matches ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-bs-theme', newTheme);
+        updateThemeIcon(newTheme);
+        console.log(`🌓 System-Theme geändert: ${newTheme}`);
+    }
+});
+
+// Manual Theme Toggle
+if (themeToggle) {
     themeToggle.addEventListener('click', () => {
         const currentTheme = document.documentElement.getAttribute('data-bs-theme');
         const newTheme = currentTheme === 'light' ? 'dark' : 'light';
@@ -28,6 +59,7 @@ if (themeToggle) {
         document.documentElement.setAttribute('data-bs-theme', newTheme);
         localStorage.setItem('theme', newTheme);
         updateThemeIcon(newTheme);
+        console.log(`🎨 Theme manuell gewechselt: ${newTheme}`);
     });
 }
 
