@@ -110,6 +110,12 @@ if (clearCacheBtn) {
     });
 }
 
+// Quota-Kalkulator Button
+const checkQuotaBtn = document.getElementById('checkQuotaBtn');
+if (checkQuotaBtn) {
+    checkQuotaBtn.addEventListener('click', checkQuotaEstimate);
+}
+
 // Such- und Sortier-Controls
 const searchInput = document.getElementById('searchInput');
 const clearSearchBtn = document.getElementById('clearSearch');
@@ -221,6 +227,81 @@ function sortChannels(channels, sortType) {
         case 'default':
         default:
             return sorted.sort((a, b) => (b.lastUpload || '').localeCompare(a.lastUpload || ''));
+    }
+}
+
+/**
+ * Quota-Kalkulator: Zeigt Schätzung für API-Verbrauch
+ */
+async function checkQuotaEstimate() {
+    const btn = document.getElementById('checkQuotaBtn');
+    const estimateDiv = document.getElementById('quotaEstimate');
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Prüfe...';
+
+    try {
+        const response = await fetch('/api/stats');
+        const data = await response.json();
+
+        if (data.error) {
+            estimateDiv.innerHTML = `<p class="text-danger"><i class="bi bi-exclamation-triangle"></i> ${data.error}</p>`;
+            estimateDiv.style.display = 'block';
+            return;
+        }
+
+        const totalSubs = data.totalSubscriptions;
+        const liteModeQuota = totalSubs * 3;
+        const fullModeQuota = totalSubs * 102;
+
+        const estimatedTimeLite = Math.ceil((totalSubs * 3) / 60); // ~3 Sek pro Kanal
+        const estimatedTimeFull = Math.ceil((totalSubs * 3) / 60);
+
+        estimateDiv.innerHTML = `
+            <hr>
+            <h6><i class="bi bi-graph-up"></i> Quota-Schätzung:</h6>
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Modus</th>
+                        <th>Kanäle</th>
+                        <th>Quota/Kanal</th>
+                        <th>Gesamt-Quota</th>
+                        <th>Geschätzte Zeit</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="table-info">
+                        <td><strong>Lite-Modus</strong> ⚡</td>
+                        <td>${totalSubs}</td>
+                        <td>~3 Einheiten</td>
+                        <td><strong>${liteModeQuota.toLocaleString('de-DE')}</strong></td>
+                        <td>~${estimatedTimeLite} Min.</td>
+                    </tr>
+                    <tr class="table-primary">
+                        <td><strong>Voll-Modus</strong> 🔍</td>
+                        <td>${totalSubs}</td>
+                        <td>~102 Einheiten</td>
+                        <td><strong>${fullModeQuota.toLocaleString('de-DE')}</strong></td>
+                        <td>~${estimatedTimeFull} Min.</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p class="mb-0 small text-muted">
+                <i class="bi bi-lightbulb"></i> <strong>Tipp:</strong> YouTube API erlaubt <strong>10.000 Quota/Tag</strong>.
+                ${liteModeQuota > 10000 ? '<span class="text-danger">⚠️ Lite-Modus würde dein Tageslimit überschreiten!</span>' :
+                  '<span class="text-success">✅ Lite-Modus passt ins Tageslimit!</span>'}
+                ${fullModeQuota > 10000 ? '<br><span class="text-danger">⚠️ Voll-Modus würde dein Tageslimit massiv überschreiten!</span>' : ''}
+            </p>
+        `;
+        estimateDiv.style.display = 'block';
+
+    } catch (error) {
+        estimateDiv.innerHTML = `<p class="text-danger"><i class="bi bi-exclamation-triangle"></i> Fehler: ${error.message}</p>`;
+        estimateDiv.style.display = 'block';
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-info-circle"></i> Quota-Schätzung anzeigen (1 Quota)';
     }
 }
 

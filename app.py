@@ -20,7 +20,7 @@ app.secret_key = 'your-secret-key-change-this-in-production-12345'  # Fixer Secr
 os.environ['OAUTHLIB_INSECURE_TRANSPORT'] = '1'  # Nur für Entwicklung (localhost)
 
 CLIENT_SECRETS_FILE = "client_secret_337188131511-nn2gul3ghbilp9256anljah6qa1nab3e.apps.googleusercontent.com.json"
-SCOPES = ['https://www.googleapis.com/auth/youtube.readonly']
+SCOPES = ['https://www.googleapis.com/auth/youtube.force-ssl']
 REDIRECT_URI = 'http://localhost:5000/oauth2callback'
 
 def credentials_to_dict(credentials):
@@ -54,6 +54,9 @@ def index():
 @app.route('/authorize')
 def authorize():
     """Startet OAuth 2.0 Flow"""
+    # Session komplett löschen vor neuem OAuth-Flow
+    session.clear()
+
     flow = Flow.from_client_secrets_file(
         CLIENT_SECRETS_FILE,
         scopes=SCOPES,
@@ -62,7 +65,8 @@ def authorize():
 
     authorization_url, state = flow.authorization_url(
         access_type='offline',
-        include_granted_scopes='true'
+        include_granted_scopes='false',  # Nicht alte Scopes miteinbeziehen
+        prompt='consent'  # Erzwinge neue Consent-Seite
     )
 
     session['state'] = state
