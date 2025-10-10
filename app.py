@@ -3,7 +3,7 @@ YouTube Subscription Manager - Flask Backend
 Basiert auf CLAUDE.md Phase 1 & 2
 """
 
-from flask import Flask, render_template, redirect, url_for, session, request, jsonify
+from flask import Flask, render_template, redirect, url_for, session, request, jsonify, Response, stream_with_context
 from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 from google.oauth2.credentials import Credentials
@@ -11,6 +11,7 @@ import json
 import os
 from datetime import datetime, timedelta
 import pathlib
+import time
 
 app = Flask(__name__)
 app.secret_key = 'your-secret-key-change-this-in-production-12345'  # Fixer Secret Key für Development
@@ -102,6 +103,154 @@ def logout():
     """Beendet Session und löscht Credentials"""
     session.clear()
     return redirect(url_for('index'))
+
+
+@app.route('/api/subscriptions/stream')
+def stream_subscriptions():
+    """
+    SSE-Endpunkt: Streamt YouTube-Abonnements progressiv zum Client
+    Ermöglicht Live-Updates während des Ladens (für 800+ Kanäle)
+    """
+    youtube = get_youtube_service()
+    if not youtube:
+        return jsonify({'error': 'Nicht authentifiziert'}), 401
+
+    lite_mode = request.args.get('lite', 'false').lower() == 'true'
+
+    def generate():
+        try:
+            next_page_token = None
+            total_processed = 0
+
+            # Alle Subscriptions mit Pagination laden
+            while True:
+                request_obj = youtube.subscriptions().list(
+                    part='snippet,contentDetails',
+                    mine=True,
+                    maxResults=50,
+                    pageToken=next_page_token
+                )
+                response = request_obj.execute()
+
+                for item in response.get('items', []):
+                    channel_id = item['snippet']['resourceId']['channelId']
+                    channel_title = item['snippet']['title']
+                    channel_thumbnail = item['snippet']['thumbnails']['default']['url']
+
+                    # Kanaldetails abrufen
+                    channel_details = youtube.channels().list(
+                        part='statistics,contentDetails',
+                        id=channel_id
+                    ).execute()
+
+                    stats = channel_details['items'][0]['statistics'] if channel_details['items'] else {}
+                    video_count = int(stats.get('videoCount', 0))
+
+                    if lite_mode:
+                        last_upload = None
+                        days_since_upload = None
+                        category = 'Unbekannt'
+
+                        if video_count == 0:
+                            category = 'Löschvorschlag'
+                        else:
+                            content_details = channel_details['items'][0].get('contentDetails', {})
+                            uploads_playlist_id = content_details.get('relatedPlaylists', {}).get('uploads')
+
+                            if uploads_playlist_id:
+                                try:
+                                    playlist_response = youtube.playlistItems().list(
+                                        playlistId=uploads_playlist_id,
+                                        part='contentDetails',
+                                        maxResults=1
+                                    ).execute()
+
+                                    if playlist_response.get('items'):
+                                        last_upload_str = playlist_response['items'][0]['contentDetails']['videoPublishedAt']
+                                        last_upload = datetime.strptime(last_upload_str, '%Y-%m-%dT%H:%M:%SZ')
+                                        days_since_upload = (datetime.now() - last_upload).days
+
+                                        if days_since_upload <= 365:
+                                            category = 'Aktiv'
+                                        else:
+                                            category = 'Inaktiv'
+                                    else:
+                                        category = 'Löschvorschlag'
+                                except Exception as e:
+                                    print(f"Fehler bei {channel_title}: {str(e)}")
+                                    category = 'Unbekannt'
+
+                        channel_data = {
+                            'channelId': channel_id,
+                            'title': channel_title,
+                            'thumbnail': channel_thumbnail,
+                            'subscriberCount': stats.get('subscriberCount', 'N/A'),
+                            'videoCount': stats.get('videoCount', '0'),
+                            'lastUpload': last_upload.isoformat() if last_upload else None,
+                            'daysSinceUpload': days_since_upload,
+                            'category': category,
+                            'genre': None,
+                            'description': None
+                        }
+                    else:
+                        # Full Mode
+                        search_response = youtube.search().list(
+                            channelId=channel_id,
+                            order='date',
+                            part='snippet',
+                            type='video',
+                            maxResults=1
+                        ).execute()
+
+                        last_upload = None
+                        days_since_upload = None
+                        category = 'Unbekannt'
+
+                        if search_response.get('items'):
+                            last_upload_str = search_response['items'][0]['snippet']['publishedAt']
+                            last_upload = datetime.strptime(last_upload_str, '%Y-%m-%dT%H:%M:%SZ')
+                            days_since_upload = (datetime.now() - last_upload).days
+
+                            if days_since_upload <= 365:
+                                category = 'Aktiv'
+                            else:
+                                category = 'Inaktiv'
+                        else:
+                            category = 'Löschvorschlag'
+
+                        channel_data = {
+                            'channelId': channel_id,
+                            'title': channel_title,
+                            'thumbnail': channel_thumbnail,
+                            'subscriberCount': stats.get('subscriberCount', 'N/A'),
+                            'videoCount': stats.get('videoCount', '0'),
+                            'lastUpload': last_upload.isoformat() if last_upload else None,
+                            'daysSinceUpload': days_since_upload,
+                            'category': category,
+                            'genre': None,
+                            'description': None
+                        }
+
+                    total_processed += 1
+
+                    # Stream channel data as SSE
+                    yield f"data: {json.dumps({'type': 'channel', 'data': channel_data, 'processed': total_processed})}\n\n"
+
+                next_page_token = response.get('nextPageToken')
+                if not next_page_token:
+                    break
+
+            # Send completion event
+            yield f"data: {json.dumps({'type': 'complete', 'total': total_processed, 'lite_mode': lite_mode})}\n\n"
+
+        except Exception as e:
+            import traceback
+            error_trace = traceback.format_exc()
+            print(f"ERROR in stream_subscriptions: {str(e)}")
+            print(error_trace)
+            yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
+
+    return Response(stream_with_context(generate()), mimetype='text/event-stream')
 
 
 @app.route('/api/subscriptions')

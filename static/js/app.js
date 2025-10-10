@@ -376,8 +376,8 @@ function showCacheInfo(hours, minutes, mode) {
 }
 
 /**
- * Lädt alle YouTube-Kanäle vom Backend
- * Implementiert Phase 2 aus CLAUDE.md
+ * Lädt alle YouTube-Kanäle vom Backend mit progressivem Loading
+ * Verwendet Server-Sent Events (SSE) für Live-Updates
  * @param {boolean} liteMode - true für Quota-sparenden Lite-Modus, false für Voll-Modus
  * @param {boolean} forceRefresh - true um Cache zu überspringen
  */
@@ -385,7 +385,8 @@ async function loadChannels(liteMode = false, forceRefresh = false) {
     const spinner = document.getElementById('loadingSpinner');
     const statsContainer = document.getElementById('statsContainer');
     const channelTabs = document.getElementById('channelTabs');
-    const loadingText = document.querySelector('#loadingSpinner p');
+    const loadingText = document.getElementById('loadingText');
+    const loadingEstimate = document.getElementById('loadingEstimate');
 
     // Check cache first (unless force refresh)
     if (!forceRefresh) {
@@ -399,6 +400,7 @@ async function loadChannels(liteMode = false, forceRefresh = false) {
             channelTabs.style.display = 'flex';
             filterControls.style.display = 'flex';
             exportCSVBtn.disabled = false;
+            if (exportExcelBtn) exportExcelBtn.disabled = false;
             if (clearCacheBtn) clearCacheBtn.disabled = false;
 
             // Show cache info
@@ -411,9 +413,11 @@ async function loadChannels(liteMode = false, forceRefresh = false) {
     }
 
     // UI zurücksetzen
+    channelsData = [];
     spinner.style.display = 'block';
-    statsContainer.style.display = 'none';
-    channelTabs.style.display = 'none';
+    statsContainer.style.display = 'flex'; // Zeige Stats während des Ladens
+    channelTabs.style.display = 'flex'; // Zeige Tabs während des Ladens
+    filterControls.style.display = 'flex'; // Zeige Filter während des Ladens
     loadChannelsBtn.disabled = true;
     if (loadChannelsLiteBtn) loadChannelsLiteBtn.disabled = true;
 
@@ -424,9 +428,130 @@ async function loadChannels(liteMode = false, forceRefresh = false) {
         loadingText.textContent = 'Lade YouTube-Kanäle (Voll-Modus)...';
     }
 
+    // Zeitschätzung anzeigen
+    loadingEstimate.style.display = 'block';
+    loadingEstimate.innerHTML = `
+        <i class="bi bi-info-circle"></i> <strong>Progressive Loading aktiv:</strong> Kanäle werden sofort angezeigt, während sie geladen werden!<br>
+        <i class="bi bi-lightning-charge"></i> Die Daten werden <strong>24 Stunden im Cache gespeichert</strong>
+        und der nächste Zugriff ist sofort verfügbar!<br>
+        <small class="text-muted" id="progressInfo">Geladene Kanäle: 0</small>
+    `;
+
+    try {
+        const url = liteMode ? '/api/subscriptions/stream?lite=true' : '/api/subscriptions/stream';
+
+        // Verwende EventSource für SSE
+        const eventSource = new EventSource(url);
+
+        eventSource.onmessage = (event) => {
+            try {
+                const message = JSON.parse(event.data);
+
+                if (message.type === 'channel') {
+                    // Füge Kanal zu channelsData hinzu
+                    channelsData.push(message.data);
+
+                    // Update UI progressiv
+                    updateStats(channelsData);
+                    displayChannels(channelsData);
+
+                    // Update Progress-Info
+                    document.getElementById('progressInfo').textContent =
+                        `Geladene Kanäle: ${message.processed}`;
+
+                } else if (message.type === 'complete') {
+                    // Laden abgeschlossen
+                    eventSource.close();
+
+                    // Save to cache
+                    saveToCache(channelsData, liteMode ? 'lite' : 'full');
+
+                    console.log(`✅ Alle ${message.total} Kanäle geladen (Lite-Modus: ${message.lite_mode})`);
+
+                    // UI cleanup
+                    spinner.style.display = 'none';
+                    loadingEstimate.style.display = 'none';
+                    loadingEstimate.innerHTML = '';
+
+                    // Buttons aktivieren
+                    loadChannelsBtn.disabled = false;
+                    if (loadChannelsLiteBtn) loadChannelsLiteBtn.disabled = false;
+                    exportCSVBtn.disabled = false;
+                    if (exportExcelBtn) exportExcelBtn.disabled = false;
+                    if (clearCacheBtn) clearCacheBtn.disabled = false;
+
+                    // Success-Meldung
+                    const alertHtml = `
+                        <div class="alert alert-success alert-dismissible fade show" role="alert">
+                            <i class="bi bi-check-circle"></i>
+                            <strong>Erfolgreich!</strong> ${message.total} Kanäle geladen (${liteMode ? 'Lite' : 'Voll'}-Modus)
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    `;
+                    const container = document.querySelector('.container.my-5');
+                    container.insertAdjacentHTML('afterbegin', alertHtml);
+
+                } else if (message.type === 'error') {
+                    eventSource.close();
+                    showError('Fehler beim Laden: ' + message.message);
+
+                    spinner.style.display = 'none';
+                    loadChannelsBtn.disabled = false;
+                    if (loadChannelsLiteBtn) loadChannelsLiteBtn.disabled = false;
+                    loadingEstimate.style.display = 'none';
+                }
+            } catch (e) {
+                console.error('Fehler beim Parsen der SSE-Nachricht:', e);
+            }
+        };
+
+        eventSource.onerror = (error) => {
+            console.error('SSE Verbindungsfehler:', error);
+            eventSource.close();
+
+            // Fallback auf alte Methode
+            if (channelsData.length === 0) {
+                showError('Streaming-Verbindung fehlgeschlagen. Versuche regulären Lademodus...');
+                loadChannelsLegacy(liteMode);
+            } else {
+                // Wenn bereits Kanäle geladen wurden, speichere sie trotzdem
+                saveToCache(channelsData, liteMode ? 'lite' : 'full');
+                spinner.style.display = 'none';
+                loadChannelsBtn.disabled = false;
+                if (loadChannelsLiteBtn) loadChannelsLiteBtn.disabled = false;
+                loadingEstimate.style.display = 'none';
+            }
+        };
+
+    } catch (error) {
+        showError('Fehler beim Laden der Kanäle: ' + error.message);
+        spinner.style.display = 'none';
+        loadChannelsBtn.disabled = false;
+        if (loadChannelsLiteBtn) loadChannelsLiteBtn.disabled = false;
+        loadingEstimate.style.display = 'none';
+        loadingEstimate.innerHTML = '';
+    }
+}
+
+/**
+ * Legacy-Lademethode als Fallback (alte Implementierung)
+ */
+async function loadChannelsLegacy(liteMode = false) {
+    const spinner = document.getElementById('loadingSpinner');
+    const loadingText = document.getElementById('loadingText');
+    const loadingEstimate = document.getElementById('loadingEstimate');
+
+    spinner.style.display = 'block';
+    loadingText.textContent = 'Lade Kanäle (Fallback-Modus)...';
+    loadingEstimate.style.display = 'none';
+
     try {
         const url = liteMode ? '/api/subscriptions?lite=true' : '/api/subscriptions';
-        const response = await fetch(url);
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 1800000);
+
+        const response = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeoutId);
         const data = await response.json();
 
         if (data.error) {
@@ -435,43 +560,24 @@ async function loadChannels(liteMode = false, forceRefresh = false) {
         }
 
         channelsData = data.channels;
-
-        // Save to cache
         saveToCache(channelsData, liteMode ? 'lite' : 'full');
-
-        // Info über verwendete Quota anzeigen
-        if (data.quota_used_approx) {
-            console.log(`API Quota verwendet: ~${data.quota_used_approx} Einheiten (Lite-Modus: ${data.lite_mode ? 'Ja' : 'Nein'})`);
-        }
-
-        // Statistiken aktualisieren
         updateStats(channelsData);
-
-        // Kanäle in Tabs anzeigen
         displayChannels(channelsData);
 
-        // UI aktivieren
-        statsContainer.style.display = 'flex';
-        channelTabs.style.display = 'flex';
-        filterControls.style.display = 'flex';
         exportCSVBtn.disabled = false;
         if (exportExcelBtn) exportExcelBtn.disabled = false;
         if (clearCacheBtn) clearCacheBtn.disabled = false;
 
-        // Info-Meldung für Lite-Modus
-        if (liteMode) {
-            alert(`✅ Kanäle im Lite-Modus geladen!\n\n` +
-                  `Quota verwendet: ~${data.quota_used_approx} Einheiten\n` +
-                  `Hinweis: Kanäle mit "Unbekannt" müssen im Voll-Modus nochmal geladen werden für genaue Aktivitätsanalyse.`);
-        }
-
     } catch (error) {
-        showError('Fehler beim Laden der Kanäle: ' + error.message);
+        if (error.name === 'AbortError') {
+            showError('Timeout: Das Laden hat zu lange gedauert (>30 Min).');
+        } else {
+            showError('Fehler beim Laden der Kanäle: ' + error.message);
+        }
     } finally {
         spinner.style.display = 'none';
         loadChannelsBtn.disabled = false;
         if (loadChannelsLiteBtn) loadChannelsLiteBtn.disabled = false;
-        loadingText.textContent = 'Lade YouTube-Kanäle...';
     }
 }
 
